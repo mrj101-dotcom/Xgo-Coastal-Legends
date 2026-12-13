@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Coastal Legends — Original Coastal City Game</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0b1622;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#fff}
+  #wrap{position:fixed;inset:0;overflow:hidden;background:#0b1622;
+    padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+    padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+  #game{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;background:#1a2f45}
+  /* ---- Slim HUD ---- */
+  #hud{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:5;gap:8px}
+  #hudLeft{max-width:62%}
+  .barRow{display:flex;align-items:center;gap:6px;margin-bottom:4px}
+  .barRow label{font-size:10px;font-weight:700;width:44px;text-shadow:0 1px 2px #000}
+  .bar{width:110px;height:10px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.35);border-radius:5px;overflow:hidden}
+  .bar>i{display:block;height:100%}
+  #healthFill{background:#37d67a;width:100%} #armorFill{background:#4aa8ff;width:50%}
+  #stars{font-size:16px;letter-spacing:2px;color:#ffd23f;text-shadow:0 1px 3px #000;line-height:1}
+  #stars .off{color:rgba(255,255,255,.25)}
+  #stats{font-size:12px;font-weight:700;text-shadow:0 1px 2px #000;line-height:1.5}
+  #objective{margin-top:6px;font-size:11px;font-weight:700;background:rgba(0,0,0,.55);border-left:3px solid #ffd23f;padding:5px 7px;border-radius:4px;max-width:230px;line-height:1.35}
+  #minimap{width:56px;height:56px;border:2px solid rgba(255,255,255,.7);border-radius:8px;background:#0e2233;flex:0 0 auto;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+  @media(min-width:600px){#minimap{width:110px;height:110px}.bar{width:160px}#objective{max-width:340px;font-size:12px}}
+  #toast{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.75);border:1px solid #ffd23f;color:#ffd23f;font-weight:800;font-size:15px;padding:10px 16px;border-radius:8px;z-index:6;display:none;text-align:center;max-width:86%}
+  #speedo{position:absolute;right:10px;bottom:118px;font-size:13px;font-weight:800;background:rgba(0,0,0,.6);padding:5px 9px;border-radius:6px;z-index:5;display:none}
+  /* ---- Touch controls ---- */
+  #stick{position:absolute;left:14px;bottom:18px;width:118px;height:118px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.35);z-index:7;touch-action:none}
+  #stickKnob{position:absolute;left:34px;top:34px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.45);border:2px solid #fff}
+  #btns{position:absolute;right:12px;bottom:16px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;z-index:7}
+  .btn{pointer-events:auto;border:2px solid rgba(255,255,255,.6);border-radius:50%;color:#fff;font-weight:800;background:rgba(0,0,0,.5);touch-action:none;user-select:none}
+  #btnShoot{width:64px;height:64px;font-size:12px;background:rgba(200,40,40,.65)}
+  #btnEnter{width:64px;height:64px;font-size:10px;background:rgba(40,120,200,.65);border-radius:14px}
+  #btnReload,#btnAct{width:52px;height:52px;font-size:10px}
+  #btnRow{display:flex;gap:8px}
+  #startScreen,#endScreen{position:absolute;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:linear-gradient(160deg,#0b2a4a,#123f5e 55%,#0b1622);padding:20px}
+  #startScreen h1,#endScreen h1{font-size:30px;letter-spacing:2px;color:#ffd23f;text-shadow:0 3px 0 #7a4d00}
+  #startScreen p,#endScreen p{font-size:13px;line-height:1.55;max-width:340px;margin:10px 0;color:#dceefc}
+  .bigBtn{pointer-events:auto;background:#ffd23f;color:#10202f;border:0;border-radius:10px;padding:13px 26px;font-size:16px;font-weight:900;cursor:pointer;margin-top:8px}
+  #endScreen{display:none}
+  #missionList{text-align:left;font-size:12px;line-height:1.6;max-width:340px;background:rgba(0,0,0,.35);padding:10px 12px;border-radius:8px}
+  kbd{background:#22384e;border-radius:4px;padding:1px 5px;font-size:11px}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div id="hudLeft">
+      <div class="barRow"><label>HEALTH</label><div class="bar"><i id="healthFill"></i></div></div>
+      <div class="barRow"><label>ARMOR</label><div class="bar"><i id="armorFill"></i></div></div>
+      <div id="stars" aria-label="Wanted level">☆☆☆☆☆</div>
+      <div id="stats">🔫 <span id="weaponIcon">Pistol</span> &nbsp;Ammo <span id="ammo">12/∞</span> &nbsp;💰 $<span id="money">0</span></div>
+      <div id="objective">Objective: —</div>
+    </div>
+    <canvas id="minimap" width="110" height="110" aria-label="Minimap"></canvas>
+  </div>
+
+  <div id="toast"></div>
+  <div id="speedo">0 km/h</div>
+
+  <div id="stick"><div id="stickKnob"></div></div>
+  <div id="btns">
+    <button class="btn" id="btnEnter" type="button">ENTER<br>VEHICLE</button>
+    <button class="btn" id="btnShoot" type="button">SHOOT</button>
+    <div id="btnRow">
+      <button class="btn" id="btnReload" type="button">RELOAD</button>
+      <button class="btn" id="btnAct" type="button">ACT</button>
+    </div>
+  </div>
+
+  <div id="startScreen">
+    <h1>COASTAL LEGENDS</h1>
+    <p><b>Original coastal-city adventure.</b> You are <b>Cole Mercer</b> — dark jacket, jeans, boots, short dark hair. A courier job on the coast turns into a ten-mission run across Luxury Beach, Ocean Drive, Downtown, the Harbor, the Airport and the Mansions.</p>
+    <div id="missionList">
+      1 Beachfront Pickup &nbsp;·&nbsp; 2 Ocean Drive Getaway<br>
+      3 Downtown Deal &nbsp;·&nbsp; 4 Financial District Heist<br>
+      5 Harbor Escape &nbsp;·&nbsp; 6 Airport Runway<br>
+      7 Industrial Zone Sabotage &nbsp;·&nbsp; 8 Casino Night<br>
+      9 Bridge Chase &nbsp;·&nbsp; 10 Final Stand at the Mansions
+    </div>
+    <p>Walk: left thumbstick / <kbd>WASD</kbd> &nbsp;·&nbsp; Shoot: red button / <kbd>Space</kbd><br>Enter car: ENTER VEHICLE / <kbd>E</kbd> &nbsp;·&nbsp; Reload: <kbd>R</kbd></p>
+    <button class="bigBtn" id="btnStart" type="button">▶ START GAME</button>
+    <p style="font-size:11px;opacity:.75">Original code-drawn art. Demo game — in-game coins only, no real money. Not affiliated with Rockstar Games or GTA.</p>
+  </div>
+
+  <div id="endScreen">
+    <h1 id="endTitle">LEGEND COMPLETE</h1>
+    <p id="endText"></p>
+    <button class="bigBtn" id="btnAgain" type="button">↻ PLAY AGAIN</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+   COASTAL LEGENDS — 100% original single-file HTML5 game.
+   No Rockstar / GTA logos, characters, text, assets or code.
+   All art is drawn in code on canvas. In-game coins only.
+   ===================================================================== */
+
+// ---------- World & districts (code-drawn coastal city) ----------
+const WORLD = { w: 3200, h: 2400 };
+const DISTRICTS = [
+  { name:"Luxury Beach",     x:0,    y:0,    w:640,  h:480,  color:"#e8d9a0", label:"#7a5c00" },
+  { name:"Ocean Drive",      x:640,  y:0,    w:640,  h:480,  color:"#f2b8c6", label:"#7a2440" },
+  { name:"Downtown",         x:1280, y:0,    w:640,  h:720,  color:"#b9c4d6", label:"#1c2f4a" },
+  { name:"Financial District",x:1920,y:0,    w:640,  h:720,  color:"#c8d8e8", label:"#123a5c" },
+  { name:"Airport",          x:2560, y:0,    w:640,  h:720,  color:"#9fb3a8", label:"#1e3d2f" },
+  { name:"Harbor",           x:0,    y:480,  w:640,  h:720,  color:"#7fb3d5", label:"#0b3a55" },
+  { name:"Industrial Zone",  x:0,    y:1200, w:800,  h:600,  color:"#c9b8a3", label:"#4a3520" },
+  { name:"Suburbs",          x:800,  y:1200, w:800,  h:600,  color:"#a8d5a2", label:"#1e4d1e" },
+  { name:"Casinos",          x:1920, y:720,  w:640,  h:600,  color:"#e8c86a", label:"#5c4300" },
+  { name:"Night Clubs",      x:2560, y:720,  w:640,  h:600,  color:"#d8a0e8", label:"#4a105c" },
+  { name:"Luxury Mansions",  x:1600, y:1320, w:800,  h:480,  color:"#f0d0b0", label:"#5c2f00" },
+  { name:"Construction Sites",x:2400,y:1320, w:800,  h:480,  color:"#d8c090", label:"#4a3410" },
+  { name:"Police HQ",        x:1280, y:720,  w:640,  h:480,  color:"#8fb0d8", label:"#0b2a55" },
+  { name:"Highways",         x:0,    y:1800, w:3200, h:200,  color:"#5a5a5a", label:"#ffffff" },
+  { name:"Gas Stations",     x:1600, y:1800, w:640,  h:600,  color:"#e8a0a0", label:"#5c1010" },
+  { name:"Bridges",          x:2560, y:1800, w:640,  h:600,  color:"#a0c8d8", label:"#0b3a4a" },
+];
+const ROADS = [ // {x,y,w,h} road strips
+  {x:0,y:460,w:3200,h:44},{x:0,y:1180,w:3200,h:44},{x:0,y:1780,w:3200,h:44},
+  {x:620,y:0,w:44,h:2400},{x:1260,y:0,w:44,h:2400},{x:1900,y:0,w:44,h:2400},{x:2540,y:0,w:44,h:2400},
+  {x:1580,y:1200,w:44,h:1200},
+];
+
+// ---------- Missions: exactly 10, continuous story ----------
+const MISSIONS = [
+  { n:1,  name:"Beachfront Pickup",        kind:"collect", need:3, tx:300,  ty:240,  objective:"Pick up 3 parcels on Luxury Beach — follow the gold marker.", brief:"Cole's courier shift starts on the sand. Three parcels, one beach, no questions asked." },
+  { n:2,  name:"Ocean Drive Getaway",      kind:"drive",   need:1, tx:980,  ty:240,  objective:"Steal a parked car on Ocean Drive and drive to the gold marker.", brief:"The parcels belong to someone else now. Grab a car and lose the street before the owners notice." },
+  { n:3,  name:"Downtown Deal",            kind:"reach",   need:1, tx:1560, ty:360,  objective:"Reach the Downtown deal spot on foot or by car — watch for rival lookouts.", brief:"A quiet handover downtown. Cole walks in calm, walks out richer — if the lookouts stay quiet." },
+  { n:4,  name:"Financial District Heist", kind:"defeat",  need:4, tx:2200, ty:360,  objective:"Defeat 4 vault guards in the Financial District, then reach the marker.", brief:"The vault job was never the plan. Cole improvises — four guards between him and the payout." },
+  { n:5,  name:"Harbor Escape",            kind:"drive",   need:1, tx:320,  ty:840,  objective:"Drive to the Harbor docks and board the waiting boat marker.", brief:"Sirens behind, water ahead. The harbor boat is the only way out of the district." },
+  { n:6,  name:"Airport Runway",           kind:"reach",   need:1, tx:2880, ty:360,  objective:"Cross the Airport runway to the departure marker — dodge patrol cars.", brief:"A contact lands at dawn. Cole crosses the runway on foot while patrol cars sweep the tarmac." },
+  { n:7,  name:"Industrial Zone Sabotage", kind:"smash",   need:5, tx:400,  ty:1500, objective:"Smash 5 crates in the Industrial Zone, then reach the marker.", brief:"The rival crew stores its gear in the old warehouses. Cole breaks it before it breaks him." },
+  { n:8,  name:"Casino Night",             kind:"collect", need:4, tx:2240, ty:1020, objective:"Collect 4 chip cases inside the Casinos district.", brief:"Neon, noise and four chip cases. Cole plays it cool under the casino lights." },
+  { n:9,  name:"Bridge Chase",             kind:"drive",   need:1, tx:2880, ty:2100, objective:"Drive across the Bridges district to the far marker — police are closing in.", brief:"Two bridges, one exit, and every patrol car in the city behind him." },
+  { n:10, name:"Final Stand at the Mansions",kind:"defeat",need:6, tx:2000, ty:1560, objective:"Defeat 6 rivals at the Luxury Mansions, then reach the final marker.", brief:"It ends where the money lives. Cole makes his stand on the mansion lawn and settles the score." },
+];
+
+// ---------- State ----------
+const S = {
+  started:false, over:false, missionIdx:0, progress:0,
+  player:{ x:180, y:360, angle:-Math.PI/2, speed:0, health:100, armor:50, money:0, ammo:12, reserve:48, weapon:"Pistol", inCar:null, alive:true },
+  wanted:0, wantedTimer:0, kills:0, time:0,
+  stick:{x:0,y:0,active:false}, keys:{}, shooting:false,
+  bullets:[], enemies:[], cars:[], npcs:[], pickups:[], crates:[], police:[],
+  cam:{x:0,y:0}, shake:0, msgTimer:0,
+};
+function mission(){ return MISSIONS[S.missionIdx]; }
+function $(id){ return document.getElementById(id); }
+
+// ---------- World population (deterministic-ish, seeded by Math.random at load) ----------
+function rand(a,b){ return a+Math.random()*(b-a); }
+function initWorld(){
+  S.cars=[]; S.npcs=[]; S.pickups=[]; S.crates=[]; S.enemies=[]; S.police=[]; S.bullets=[];
+  // Parked / drivable cars along roads
+  const carColors=["#d83a3a","#3a7bd8","#f2c230","#37a86b","#e8e8e8","#222831","#8a4fd8"];
+  for(let i=0;i<26;i++){
+    const r=ROADS[Math.floor(Math.random()*ROADS.length)];
+    S.cars.push({ x:rand(r.x+30, r.x+r.w-30), y:rand(r.y+30, r.y+r.h-30),
+      angle: r.w>r.h ? (Math.random()<.5?0:Math.PI) : (Math.random()<.5?Math.PI/2:-Math.PI/2),
+      color:carColors[i%carColors.length], speed:0, traffic: Math.random()<0.45, parked:true, hp:100 });
+  }
+  // Pedestrian NPCs (code-drawn crowds)
+  const npcColors=["#e86a92","#6aa8e8","#7ad07a","#e8c86a","#b08ae8","#e89a5a"];
+  for(let i=0;i<40;i++) S.npcs.push({ x:rand(60,WORLD.w-60), y:rand(60,WORLD.h-60), angle:rand(0,Math.PI*2), color:npcColors[i%npcColors.length], speed:rand(12,30), t:rand(0,6) });
+  // Crates / barriers (destructible)
+  for(let i=0;i<18;i++) S.crates.push({ x:rand(80,WORLD.w-80), y:rand(80,WORLD.h-80), hp:30, dead:false });
+  spawnMissionContent();
+}
+function spawnMissionContent(){
+  const m=mission(); S.progress=0; S.enemies=[]; S.pickups=[];
+  const kinds={ collect:"money", smash:null };
+  if(m.kind==="collect"){
+    for(let i=0;i<m.need;i++) S.pickups.push({x:m.tx+rand(-160,160), y:m.ty+rand(-120,120), type:"money", val:50});
+  }
+  if(m.kind==="defeat"){
+    for(let i=0;i<m.need;i++) S.enemies.push({x:m.tx+rand(-220,220), y:m.ty+rand(-160,160), hp:40, angle:0, speed:55, shootT:rand(1,2.5)});
+  }
+  // Always scatter a few health/ammo pickups near the target
+  S.pickups.push({x:m.tx+90, y:m.ty+60, type:"health", val:30});
+  S.pickups.push({x:m.tx-90, y:m.ty+60, type:"ammo", val:24});
+  if(m.kind==="smash"){ for(let i=0;i<m.need;i++){ const c=S.crates[i]; if(c){ c.x=m.tx+rand(-200,200); c.y=m.ty+rand(-140,140); c.hp=30; c.dead=false; } } }
+  setObjective();
+}
+function setObjective(){
+  const m=mission();
+  $("objective").textContent = "Mission "+m.n+"/10 — "+m.name+": "+m.objective+"  ("+S.progress+"/"+m.need+")";
+}
+
+// ---------- Wanted system ----------
+function addWanted(n){ S.wanted=Math.min(5, S.wanted+n); updateHUD(); }
+function updateHUD(){
+  $("healthFill").style.width=Math.max(0,S.player.health)+"%";
+  $("armorFill").style.width=Math.max(0,S.player.armor)+"%";
+  $("ammo").textContent=S.player.ammo+"/"+S.player.reserve;
+  $("money").textContent=S.player.money;
+  $("weaponIcon").textContent=S.player.weapon+(S.player.inCar?" 🚗":"");
+  let s=""; for(let i=1;i<=5;i++) s+= i<=S.wanted ? "★" : "<span class='off'>☆</span>";
+  $("stars").innerHTML=s;
+  const sp=$("speedo");
+  if(S.player.inCar){ sp.style.display="block"; sp.textContent=Math.round(Math.abs(S.player.inCar.speed)*3.6)+" km/h"; }
+  else sp.style.display="none";
+  $("btnEnter").innerHTML = S.player.inCar ? "GET OUT<br>VEHICLE" : "ENTER<br>VEHICLE";
+}
+function toast(msg, ms){
+  const t=$("toast"); t.textContent=msg; t.style.display="block";
+  clearTimeout(S.msgTimer); S.msgTimer=setTimeout(()=>{ t.style.display="none"; }, ms||2200);
+}
+
+// ---------- Combat / pickups ----------
+function shoot(){
+  const p=S.player;
+  if(p.ammo<=0){ toast("Out of ammo — press RELOAD or grab an ammo pickup"); return; }
+  p.ammo--;
+  const a=p.angle, bx=p.x+Math.cos(a)*26, by=p.y+Math.sin(a)*26;
+  S.bullets.push({x:bx,y:by,angle:a,life:0.6,fromPlayer:true});
+  S.shake=Math.max(S.shake,2);
+  if(!p.inCar) addWanted(0); // firing in public draws attention only when it hits / is seen
+  updateHUD();
+}
+function reload(){
+  const p=S.player; if(p.reserve<=0){ toast("No reserve ammo — find an ammo pickup"); return; }
+  const need=12-p.ammo, take=Math.min(need,p.reserve);
+  p.ammo+=take; p.reserve-=take; toast("Reloaded"); updateHUD();
+}
+function damagePlayer(n){
+  const p=S.player;
+  if(p.armor>0){ const a=Math.min(p.armor,n); p.armor-=a; n-=a; }
+  p.health-=n; if(p.health<=0){ p.health=0; gameOver(false); }
+  updateHUD();
+}
+function gameOver(win){
+  S.over=true; S.started=false;
+  const e=$("endScreen"); e.style.display="flex";
+  $("endTitle").textContent = win ? "LEGEND COMPLETE" : "BUSTED / DOWN";
+  $("endText").textContent = win
+    ? "Cole Mercer walks away from the mansions with the score settled — ten missions, one legend of the coast. Final money: $"+S.player.money+"."
+    : "Cole went down on mission "+mission().n+" — "+mission().name+". The coast isn't done with him yet. Tap Play Again to retry.";
+  updateHUD();
+}
+function completeMission(){
+  const m=mission();
+  S.player.money+=200;
+  toast("★ MISSION COMPLETE — "+m.name+"  (+$200)", 2600);
+  addWanted(-1);
+  if(S.missionIdx>=MISSIONS.length-1){ setTimeout(()=>gameOver(true), 1200); return; }
+  S.missionIdx++;
+  setTimeout(()=>{ spawnMissionContent(); toast("Mission "+mission().n+"/10 — "+mission().name+": "+mission().brief, 3200); updateHUD(); }, 1400);
+}
+function checkMissionProgress(){
+  const m=mission(), p=S.player;
+  const d=Math.hypot(p.x-m.tx, p.y-m.ty);
+  if(m.kind==="reach" && d<70) completeMission();
+  else if((m.kind==="drive"||m.kind==="collect"||m.kind==="smash") && d<70 && S.progress>=m.need) completeMission();
+  else if(m.kind==="defeat" && S.progress>=m.need && d<70) completeMission();
+  else if(m.kind==="defeat" && S.progress>=m.need) setObjective();
+}
+
+// ---------- Vehicles ----------
+function nearestCar(maxD){
+  let best=null,bd=maxD;
+  for(const c of S.cars){ const d=Math.hypot(c.x-S.player.x,c.y-S.player.y); if(d<bd){bd=d;best=c;} }
+  return best;
+}
+function enterExitCar(){
+  const p=S.player;
+  if(p.inCar){ const c=p.inCar; p.inCar=null; c.parked=true; p.x=c.x+30; p.y=c.y; toast("Got out of the car"); }
+  else{
+    const c=nearestCar(70);
+    if(!c){ toast("No car nearby — walk to a car on the road"); return; }
+    p.inCar=c; c.parked=false; addWanted(1); toast("Vehicle entered — drive with the thumbstick");
+  }
+  updateHUD();
+}
+
+// ---------- Update loop ----------
+let lastT=0;
+function step(ts){
+  requestAnimationFrame(step);
+  if(!S.started || S.over) return;
+  const dt=Math.min(0.05,(ts-lastT)/1000||0.016); lastT=ts; S.time+=dt;
+  const p=S.player;
+  // Input vector: stick or keys
+  let ix=S.stick.x, iy=S.stick.y;
+  if(S.keys["KeyW"]||S.keys["ArrowUp"]) iy-=1;
+  if(S.keys["KeyS"]||S.keys["ArrowDown"]) iy+=1;
+  if(S.keys["KeyA"]||S.keys["ArrowLeft"]) ix-=1;
+  if(S.keys["KeyD"]||S.keys["ArrowRight"]) ix+=1;
+  const len=Math.hypot(ix,iy)||1; if(Math.hypot(ix,iy)>1){ ix/=len; iy/=len; }
+  const run = Math.hypot(ix,iy)>0.85;
+  if(p.inCar){
+    const car=p.inCar;
+    car.speed += -iy*140*dt; // up = accelerate
+    car.speed*= (1-0.6*dt);
+    car.speed=Math.max(-60,Math.min(260,car.speed));
+    car.angle += ix*1.9*dt*(car.speed/120);
+    car.x+=Math.cos(car.angle)*car.speed*dt; car.y+=Math.sin(car.angle)*car.speed*dt;
+    p.x=car.x; p.y=car.y; p.angle=car.angle;
+    if(Math.abs(car.speed)>20 && Math.random()<dt*0.2) addWanted(0);
+  } else {
+    const sp= run?150:95;
+    if(ix||iy){ p.angle=Math.atan2(iy,ix); p.x+=ix*sp*dt; p.y+=iy*sp*dt; }
+    p.x=Math.max(20,Math.min(WORLD.w-20,p.x)); p.y=Math.max(20,Math.min(WORLD.h-20,p.y));
+    if(p.inCar===null && p.x!==undefined){ /* clamp car too below */ }
+  }
+  if(p.inCar){ const c=p.inCar; c.x=Math.max(20,Math.min(WORLD.w-20,c.x)); c.y=Math.max(20,Math.min(WORLD.h-20,c.y)); }
+  // Shooting (hold)
+  if(S.shooting && S.time%0.18<dt) shoot();
+  // Bullets
+  for(const b of S.bullets){ b.x+=Math.cos(b.angle)*520*dt; b.y+=Math.sin(b.angle)*520*dt; b.life-=dt; }
+  S.bullets=S.bullets.filter(b=>b.life>0);
+  // Bullet hits: enemies, crates, police
+  for(const b of S.bullets){
+    for(const e of S.enemies){ if(Math.hypot(e.x-b.x,e.y-b.y)<22){ e.hp-=20; b.life=0; if(e.hp<=0 && !e.dead){ e.dead=true; S.progress++; S.kills++; S.player.money+=40; addWanted(1); setObjective(); toast("Rival down ("+S.progress+"/"+mission().need+")"); } } }
+    for(const c of S.crates){ if(!c.dead && Math.hypot(c.x-b.x,c.y-b.y)<22){ c.hp-=20; b.life=0; if(c.hp<=0){ c.dead=true; if(mission().kind==="smash"){ S.progress++; S.player.money+=25; setObjective(); } } } }
+    for(const pc of S.police){ if(Math.hypot(pc.x-b.x,pc.y-b.y)<24){ pc.hp-=25; b.life=0; if(pc.hp<=0) pc.dead=true; } }
+  }
+  S.enemies=S.enemies.filter(e=>!e.dead);
+  S.police=S.police.filter(pc=>!pc.dead);
+  // Enemies chase & shoot
+  for(const e of S.enemies){
+    const d=Math.hypot(p.x-e.x,p.y-e.y), a=Math.atan2(p.y-e.y,p.x-e.x);
+    e.angle=a; if(d>60){ e.x+=Math.cos(a)*e.speed*dt; e.y+=Math.sin(a)*e.speed*dt; }
+    e.shootT-=dt; if(e.shootT<=0 && d<320){ e.shootT=rand(1.2,2.2); S.bullets.push({x:e.x,y:e.y,angle:a,life:0.6,fromPlayer:false}); }
+  }
+  // Enemy bullets hit player
+  for(const b of S.bullets.filter(b=>!b.fromPlayer)){ if(Math.hypot(p.x-b.x,p.y-b.y)<20){ b.life=0; damagePlayer(6); } }
+  // NPC pedestrians wander / flee from gunfire
+  for(const n of S.npcs){
+    n.t-=dt; if(n.t<=0){ n.t=rand(2,6); n.angle=rand(0,Math.PI*2); }
+    n.x+=Math.cos(n.angle)*n.speed*dt; n.y+=Math.sin(n.angle)*n.speed*dt;
+    n.x=Math.max(20,Math.min(WORLD.w-20,n.x)); n.y=Math.max(20,Math.min(WORLD.h-20,n.y));
+  }
+  // Traffic cars cruise roads
+  for(const c of S.cars){
+    if(c.traffic && !c.parked && c!==p.inCar){
+      c.x+=Math.cos(c.angle)*70*dt; c.y+=Math.sin(c.angle)*70*dt;
+      if(c.x<20||c.x>WORLD.w-20||c.y<20||c.y>WORLD.h-20) c.angle+=Math.PI;
+    }
+  }
+  // Pickups
+  for(const pk of S.pickups){
+    if(Math.hypot(p.x-pk.x,p.y-pk.y)<30){
+      pk.taken=true;
+      if(pk.type==="health"){ p.health=Math.min(100,p.health+pk.val); toast("+30 Health"); }
+      if(pk.type==="ammo"){ p.reserve+=pk.val; toast("+24 Ammo"); }
+      if(pk.type==="money"){ p.money+=pk.val; if(mission().kind==="collect"){ S.progress++; setObjective(); toast("Parcel collected ("+S.progress+"/"+mission().need+")"); } }
+      updateHUD();
+    }
+  }
+  S.pickups=S.pickups.filter(pk=>!pk.taken);
+  // Police: spawn when wanted >=2, chase player
+  if(S.wanted>=2 && S.police.length < S.wanted && Math.random()<dt*0.5){
+    S.police.push({x:p.x+rand(-400,400), y:p.y-300, hp:60, angle:0, speed:180, dead:false});
+  }
+  for(const pc of S.police){
+    const a=Math.atan2(p.y-pc.y,p.x-pc.x); pc.angle=a;
+    pc.x+=Math.cos(a)*pc.speed*dt; pc.y+=Math.sin(a)*pc.speed*dt;
+    if(Math.hypot(p.x-pc.x,p.y-pc.y)<28){ damagePlayer(4*dt*10); }
+  }
+  // Wanted decays when laying low (not shooting, not in a stolen car chase)
+  S.wantedTimer+=dt;
+  if(S.wanted>0 && S.wantedTimer>14 && !S.shooting){ S.wanted--; S.wantedTimer=0; toast("Wanted level falling — lay low"); updateHUD(); }
+  if(S.shake>0) S.shake=Math.max(0,S.shake-dt*8);
+  // Camera follows player (chase view, player slightly below centre)
+  const vw=$("game").width, vh=$("game").height;
+  S.cam.x=Math.max(0,Math.min(WORLD.w-vw, p.x-vw/2 + (Math.random()-0.5)*S.shake*4));
+  S.cam.y=Math.max(0,Math.min(WORLD.h-vh, p.y-vh/2+70 + (Math.random()-0.5)*S.shake*4));
+  checkMissionProgress();
+  draw();
+}
+
+// ---------- Drawing: third-person chase view, player from behind ----------
+const cv=$("game"), ctx=cv.getContext("2d");
+const mm=$("minimap"), mmc=mm.getContext("2d");
+function resize(){
+  const r=$("wrap").getBoundingClientRect();
+  cv.width=Math.max(320,Math.floor(r.width)); cv.height=Math.max(320,Math.floor(r.height));
+  if(!S.started) drawMenuBackdrop();
+}
+window.addEventListener("resize", resize);
+function districtAt(x,y){ return DISTRICTS.find(d=>x>=d.x&&x<d.x+d.w&&y>=d.y&&y<d.y+d.h); }
+function draw(){
+  const vw=cv.width, vh=cv.height, cx=S.cam.x, cy=S.cam.y;
+  ctx.fillStyle="#1a2f45"; ctx.fillRect(0,0,vw,vh);
+  // Districts
+  for(const d of DISTRICTS){
+    if(d.x>cx+vw||d.x+d.w<cx||d.y>cy+vh||d.y+d.h<cy) continue;
+    ctx.fillStyle=d.color; ctx.fillRect(d.x-cx,d.y-cy,d.w,d.h);
+    ctx.fillStyle=d.label; ctx.font="bold 15px system-ui"; ctx.fillText(d.name, d.x-cx+12, d.y-cy+24);
+  }
+  // Roads
+  ctx.fillStyle="#33383f";
+  for(const r of ROADS) ctx.fillRect(r.x-cx,r.y-cy,r.w,r.h);
+  ctx.strokeStyle="#f2c230"; ctx.setLineDash([14,14]); ctx.lineWidth=2; ctx.beginPath();
+  for(const r of ROADS){ if(r.w>r.h){ ctx.moveTo(r.x-cx, r.y-cy+r.h/2); ctx.lineTo(r.x+r.w-cx, r.y-cy+r.h/2); } else { ctx.moveTo(r.x-cx+r.w/2, r.y-cy); ctx.lineTo(r.x-cx+r.w/2, r.y+r.h-cy); } }
+  ctx.stroke(); ctx.setLineDash([]);
+  // Palm trees along the beach / Ocean Drive
+  ctx.fillStyle="#2f7a3a";
+  for(let x=40;x<1200;x+=90){ const y=500; if(x>cx-40&&x<cx+vw+40&&y>cy-40&&y<cy+vh+40){ ctx.beginPath(); ctx.arc(x-cx,y-cy,13,0,7); ctx.fill(); ctx.fillStyle="#6b4a2a"; ctx.fillRect(x-cx-2,y-cy,4,12); ctx.fillStyle="#2f7a3a"; } }
+  // Mission marker (gold, pulsing) + GPS route line
+  const m=mission();
+  ctx.strokeStyle="rgba(255,210,63,.85)"; ctx.lineWidth=3; ctx.setLineDash([8,8]); ctx.beginPath();
+  ctx.moveTo(S.player.x-cx, S.player.y-cy); ctx.lineTo(m.tx-cx, m.ty-cy); ctx.stroke(); ctx.setLineDash([]);
+  const pulse=10+Math.sin(S.time*4)*3;
+  ctx.fillStyle="#ffd23f"; ctx.beginPath(); ctx.arc(m.tx-cx, m.ty-cy, pulse, 0, 7); ctx.fill();
+  ctx.fillStyle="#7a4d00"; ctx.font="bold 13px system-ui"; ctx.textAlign="center"; ctx.fillText("▼", m.tx-cx, m.ty-cy-16); ctx.textAlign="left";
+  // Crates (destructible)
+  for(const c of S.crates){ if(c.dead) continue; ctx.fillStyle="#a8763e"; ctx.fillRect(c.x-cx-11,c.y-cy-11,22,22); ctx.strokeStyle="#5c3a10"; ctx.strokeRect(c.x-cx-11,c.y-cy-11,22,22); }
+  // Pickups
+  for(const pk of S.pickups){
+    ctx.fillStyle = pk.type==="health"?"#37d67a":pk.type==="ammo"?"#f2c230":"#ffd23f";
+    ctx.beginPath(); ctx.arc(pk.x-cx,pk.y-cy,10,0,7); ctx.fill();
+    ctx.fillStyle="#10202f"; ctx.font="bold 11px system-ui"; ctx.textAlign="center";
+    ctx.fillText(pk.type==="health"?"+":pk.type==="ammo"?"A":"$", pk.x-cx, pk.y-cy+4); ctx.textAlign="left";
+  }
+  // NPC pedestrians (code-drawn crowds)
+  for(const n of S.npcs){
+    if(n.x<cx-20||n.x>cx+vw+20||n.y<cy-20||n.y>cy+vh+20) continue;
+    ctx.fillStyle=n.color; ctx.beginPath(); ctx.arc(n.x-cx,n.y-cy,7,0,7); ctx.fill();
+    ctx.fillStyle="#222"; ctx.beginPath(); ctx.arc(n.x-cx,n.y-cy-4,3.5,0,7); ctx.fill();
+  }
+  // Cars (traffic + player car)
+  for(const c of S.cars){
+    if(c.x<cx-40||c.x>cx+vw+40||c.y<cy-40||c.y>cy+vh+40) continue;
+    ctx.save(); ctx.translate(c.x-cx,c.y-cy); ctx.rotate(c.angle);
+    ctx.fillStyle=c.color; ctx.fillRect(-18,-9,36,18);
+    ctx.fillStyle="#bfe3f2"; ctx.fillRect(-4,-8,10,16);
+    ctx.fillStyle="#111"; ctx.fillRect(-16,-10,5,4); ctx.fillRect(-16,6,5,4); ctx.fillRect(11,-10,5,4); ctx.fillRect(11,6,5,4);
+    ctx.restore();
+  }
+  // Police cars
+  for(const pc of S.police){
+    ctx.save(); ctx.translate(pc.x-cx,pc.y-cy); ctx.rotate(pc.angle);
+    ctx.fillStyle="#1c4fd8"; ctx.fillRect(-18,-9,36,18);
+    ctx.fillStyle="#fff"; ctx.fillRect(-4,-8,10,16);
+    ctx.fillStyle = Math.floor(S.time*6)%2 ? "#ff2a2a" : "#2a7bff"; ctx.fillRect(-14,-11,8,4); ctx.fillRect(6,-11,8,4);
+    ctx.restore();
+  }
+  // Enemies
+  for(const e of S.enemies){
+    ctx.fillStyle="#c22a2a"; ctx.beginPath(); ctx.arc(e.x-cx,e.y-cy,10,0,7); ctx.fill();
+    ctx.fillStyle="#ffd23f"; ctx.font="bold 10px system-ui"; ctx.textAlign="center"; ctx.fillText("!", e.x-cx, e.y-cy-14); ctx.textAlign="left";
+    ctx.fillStyle="#c22a2a"; ctx.fillRect(e.x-cx-10, e.y-cy-20, 20*(e.hp/40), 3);
+  }
+  // Bullets
+  ctx.fillStyle="#ffe14d";
+  for(const b of S.bullets){ ctx.beginPath(); ctx.arc(b.x-cx,b.y-cy,3,0,7); ctx.fill(); }
+  // PLAYER — Cole Mercer, third-person from behind: dark jacket, jeans, boots, short dark hair
+  const p=S.player;
+  ctx.save(); ctx.translate(p.x-cx,p.y-cy); ctx.rotate(p.angle+Math.PI/2);
+  ctx.fillStyle="#1c2733"; ctx.fillRect(-9,-12,18,22);            // dark jacket (back view)
+  ctx.fillStyle="#2b3a4d"; ctx.fillRect(-9,-12,18,6);             // jacket shoulders
+  ctx.fillStyle="#3a2e1e"; ctx.beginPath(); ctx.arc(0,-16,7,0,7); ctx.fill(); // short dark hair
+  ctx.fillStyle="#2a4a6b"; ctx.fillRect(-8,10,7,12); ctx.fillRect(1,10,7,12); // jeans legs
+  ctx.fillStyle="#111"; ctx.fillRect(-8,20,7,5); ctx.fillRect(1,20,7,5);       // boots
+  ctx.fillStyle="#c9a86a"; ctx.fillRect(-12,-6,3,10); ctx.fillRect(9,-6,3,10); // hands at sides
+  ctx.restore();
+  // Direction arrow (GPS heading)
+  ctx.strokeStyle="rgba(255,255,255,.8)"; ctx.lineWidth=2; ctx.beginPath();
+  ctx.moveTo(p.x-cx, p.y-cy); ctx.lineTo(p.x-cx+Math.cos(p.angle)*34, p.y-cy+Math.sin(p.angle)*34); ctx.stroke();
+  drawMinimap();
+}
+function drawMinimap(){
+  const s=mm.width, scale=s/WORLD.w;
+  mmc.fillStyle="#0e2233"; mmc.fillRect(0,0,s,s);
+  for(const d of DISTRICTS){ mmc.fillStyle=d.color; mmc.fillRect(d.x*scale,d.y*scale,Math.max(2,d.w*scale),Math.max(2,d.h*scale)); }
+  mmc.fillStyle="#ffd23f"; mmc.beginPath(); mmc.arc(mission().tx*scale, mission().ty*scale, 5, 0, 7); mmc.fill();
+  mmc.fillStyle="#fff"; mmc.beginPath(); mmc.arc(S.player.x*scale, S.player.y*scale, 3.5, 0, 7); mmc.fill();
+  mmc.strokeStyle="rgba(255,255,255,.7)"; mmc.strokeRect(0.5,0.5,s-1,s-1);
+}
+function drawMenuBackdrop(){
+  ctx.fillStyle="#123f5e"; ctx.fillRect(0,0,cv.width,cv.height);
+  ctx.fillStyle="#ffd23f"; ctx.font="bold 26px system-ui"; ctx.textAlign="center";
+  ctx.fillText("COASTAL LEGENDS", cv.width/2, cv.height/2-10);
+  ctx.fillStyle="#dceefc"; ctx.font="14px system-ui";
+  ctx.fillText("Tap START GAME to play as Cole Mercer", cv.width/2, cv.height/2+18); ctx.textAlign="left";
+}
+
+// ---------- Input: thumbstick + buttons + keyboard ----------
+const stickEl=$("stick"), knob=$("stickKnob");
+function stickFromEvent(e){
+  const r=stickEl.getBoundingClientRect();
+  let dx=(e.clientX-(r.left+r.width/2))/(r.width/2), dy=(e.clientY-(r.top+r.height/2))/(r.height/2);
+  const l=Math.hypot(dx,dy); if(l>1){ dx/=l; dy/=l; }
+  S.stick.x=dx; S.stick.y=dy; S.stick.active=true;
+  knob.style.left=(34+dx*32)+"px"; knob.style.top=(34+dy*32)+"px";
+}
+stickEl.addEventListener("pointerdown", e=>{ e.preventDefault(); stickEl.setPointerCapture(e.pointerId); stickFromEvent(e); });
+stickEl.addEventListener("pointermove", e=>{ if(S.stick.active) stickFromEvent(e); });
+function stickEnd(){ S.stick.x=0; S.stick.y=0; S.stick.active=false; knob.style.left="34px"; knob.style.top="34px"; }
+stickEl.addEventListener("pointerup", stickEnd); stickEl.addEventListener("pointercancel", stickEnd);
+function holdBtn(el, on, off){
+  el.addEventListener("pointerdown", e=>{ e.preventDefault(); on(); });
+  el.addEventListener("pointerup", ()=>off&&off()); el.addEventListener("pointerleave", ()=>off&&off());
+}
+holdBtn($("btnShoot"), ()=>{ S.shooting=true; shoot(); }, ()=>{ S.shooting=false; });
+holdBtn($("btnEnter"), ()=>enterExitCar());
+holdBtn($("btnReload"), ()=>reload());
+holdBtn($("btnAct"), ()=>{ const c=nearestCar(70); if(c) enterExitCar(); else toast("Nothing to interact with here"); });
+window.addEventListener("keydown", e=>{
+  S.keys[e.code]=true;
+  if(e.code==="Space"){ e.preventDefault(); S.shooting=true; shoot(); }
+  if(e.code==="KeyE") enterExitCar();
+  if(e.code==="KeyR") reload();
+});
+window.addEventListener("keyup", e=>{ S.keys[e.code]=false; if(e.code==="Space") S.shooting=false; });
+$("btnStart").addEventListener("click", ()=>{
+  $("startScreen").style.display="none";
+  S.started=true; S.over=false; lastT=performance.now();
+  initWorld(); setObjective(); updateHUD();
+  toast("Mission 1/10 — Beachfront Pickup: "+mission().brief, 3200);
+  requestAnimationFrame(step);
+});
+$("btnAgain").addEventListener("click", ()=>{
+  $("endScreen").style.display="none";
+  S.missionIdx=0; S.player={ x:180, y:360, angle:-Math.PI/2, speed:0, health:100, armor:50, money:0, ammo:12, reserve:48, weapon:"Pistol", inCar:null, alive:true };
+  S.wanted=0; S.started=true; S.over=false; lastT=performance.now();
+  initWorld(); setObjective(); updateHUD(); requestAnimationFrame(step);
+});
+// Expose for automated tests (no gameplay change)
+window.__COASTAL__ = { MISSIONS, DISTRICTS, S, mission, enterExitCar, shoot, reload, completeMission, spawnMissionContent };
+
+// ---------- Boot ----------
+resize();
+updateHUD(); setObjective();
+</script>
+</body>
+</html>
