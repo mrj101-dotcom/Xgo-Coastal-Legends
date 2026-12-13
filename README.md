@@ -1,5 +1,7 @@
 # Coastal Legends
 
+© 2026 Joel Garland / Xgo — All rights reserved. Do not copy, redistribute or use commercially without permission.
+
 An original, single-file HTML5 coastal-city game. Open `game.html` in any modern browser — no install, no server, no account needed.
 
 **You are Cole Mercer** — dark jacket, jeans, boots, short dark hair. The same look in every scene, unless the story requires a change. A courier job on the coast turns into a ten-mission run across Luxury Beach, Ocean Drive, Downtown, the Financial District, the Harbor, the Airport, the Industrial Zone, the Casinos, the Bridges and the Luxury Mansions.
@@ -76,3 +78,7 @@ Designed for a 375 px-wide phone (Galaxy A17 5G size): thumbstick bottom-left, f
 ## Testing
 
 See `GAME-DESIGN.md` / the test report in the delivery notes: `node --check` on the extracted game script, plus jsdom checks that the game loads, all 10 missions are defined in order, HUD elements are present, the player is drawn third-person from behind, vehicles can be entered/exited, wanted stars update, pickups work, and the layout fits 375 px with no overlap.
+
+## Contribute
+
+Want to help add to this project? See [CONTRIBUTING.md](CONTRIBUTING.md). Contributions are welcome via pull request and are licensed to Joel Garland / Xgo — see CONTRIBUTING.md for details.
